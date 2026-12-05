@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8a3ffc" />
+      <stop offset="0.55" stop-color="#e1306c" />
+      <stop offset="1" stop-color="#f77737" />
+    </linearGradient>
+    <radialGradient id="shine" cx="0.3" cy="0.18" r="0.75">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.32" />
+      <stop offset="1" stop-color="#fff" stop-opacity="0" />
+    </radialGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#3a0a2a" flood-opacity="0.35" />
+    </filter>
+  </defs>
+
+  <rect x="16" y="16" width="480" height="480" rx="124" fill="url(#bg)" />
+  <rect x="16" y="16" width="480" height="480" rx="124" fill="url(#shine)" />
+
+  <g fill="#fff" filter="url(#shadow)">
+    <!-- person -->
+    <circle cx="196" cy="190" r="70" />
+    <path d="M86 400a110 110 0 0 1 220 0v6a16 16 0 0 1-16 16H102a16 16 0 0 1-16-16z" />
+  </g>
+
+  <g fill="none" stroke="#fff" stroke-width="30" stroke-linecap="round" stroke-linejoin="round" filter="url(#shadow)">
+    <!-- follow → -->
+    <path d="M338 212h96M400 176l36 36-36 36" />
+    <!-- ← unfollow -->
+    <path d="M436 330h-96M374 294l-36 36 36 36" />
+  </g>
+
+  <!-- sparkle -->
+  <path d="M420 66c4 22 10 28 32 32-22 4-28 10-32 32-4-22-10-28-32-32 22-4 28-10 32-32z" fill="#fff" opacity="0.9" />
+</svg>
