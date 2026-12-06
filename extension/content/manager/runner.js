@@ -333,7 +333,7 @@ export class Runner {
           break;
         }
 
-        const { result, code } = await this.#process(target);
+        const { result, code, sent = false } = await this.#process(target);
         if (result === Result.STOPPED) break;
         if (result === Result.RESTRICTED) {
           await this.#restrict(code);
@@ -352,7 +352,7 @@ export class Runner {
           break;
         }
         if (control.stopped || !operation.targets.some(isPending)) break;
-        await this.#waitAfter(result);
+        await this.#waitAfter(result, sent);
       }
     } catch (error) {
       log("erro inesperado:", error.stack || error.message);
@@ -363,17 +363,18 @@ export class Runner {
 
   /**
    * One profile: fresh check, then the action. Never throws: failures become a {@link Result}.
-   * @returns {Promise<{ result: string, code?: string }>}
+   * @returns {Promise<{ result: string, code?: string, sent?: boolean }>} sent: the action reached Instagram
    */
   async #process(target) {
     const kind = this.#operation.kind;
     const username = target.username;
+    let sent = false;
     try {
       this.#setPhase(Phase.VERIFYING, username);
       await this.#save();
       this.#report(TEXT.phase.verifying(username), { quiet: true });
 
-      const before = await getFriendship(target.id);
+      const before = this.#withKnownRequest(target, await getFriendship(target.id, target.username));
       await this.#state.updateRelationship(target, {
         following: before.following,
         followedBy: before.followedBy,
@@ -390,10 +391,15 @@ export class Runner {
       this.#setPhase(Phase.ACTING, username);
       await this.#save();
       this.#report(TEXT.phase.acting[kind](username), { quiet: true });
-      const sent = kind === OperationKind.UNFOLLOW ? await unfollow(target.id) : await follow(target.id);
       const now = Date.now();
-      await this.#state.recordAction(now); // sent: it counts toward the limits whatever happened
-      const after = sent ?? (await getFriendship(target.id));
+      sent = true;
+      let answer;
+      try {
+        answer = kind === OperationKind.UNFOLLOW ? await unfollow(target.id) : await follow(target.id);
+      } finally {
+        await this.#state.recordAction(now); // sent: it counts toward the limits whatever Instagram answered
+      }
+      const after = answer ?? this.#withKnownRequest(target, await getFriendship(target.id, target.username));
       await this.#state.updateRelationship(
         target,
         kind === OperationKind.UNFOLLOW
@@ -425,13 +431,13 @@ export class Runner {
       if (error.code === ErrorCode.NOT_FOUND) {
         this.#settle(target, TargetStatus.FAILED, { note: reason });
         this.#log(LogLevel.ERROR, TEXT.logFailed(username, reason));
-        return { result: Result.REJECTED };
+        return { result: Result.REJECTED, sent };
       }
       target.tries = (target.tries ?? 0) + 1;
       target.note = reason;
       if (target.tries >= Limits.TRIES_PER_TARGET) this.#settle(target, TargetStatus.FAILED, { note: reason });
       this.#log(LogLevel.ERROR, TEXT.logFailed(username, reason));
-      return { result: Result.ERROR };
+      return { result: Result.ERROR, sent };
     }
   }
 
@@ -468,12 +474,15 @@ export class Runner {
     }
   }
 
-  /** Random interval after an action; shorter after a skip (only a read was made) or a failure. */
-  async #waitAfter(result) {
+  /**
+   * Random interval after an action; shorter after a skip (only a read was made) or a failure
+   * before the action was sent. An action that reached Instagram always gets the full interval.
+   */
+  async #waitAfter(result, sent) {
     const { minDelayS, maxDelayS } = this.#state.settings;
     let ms = randomBetween(minDelayS, maxDelayS) * 1000;
     if (result === Result.SKIPPED) ms = randomBetween(...Timing.AFTER_SKIP_MS);
-    else if (result === Result.ERROR || result === Result.REJECTED) ms = Timing.AFTER_FAILURE_MS;
+    else if ((result === Result.ERROR || result === Result.REJECTED) && !sent) ms = Timing.AFTER_FAILURE_MS;
     this.#setPhase(Phase.INTERVAL, null, Date.now() + ms);
     await this.#save();
     await this.#control.countdown(ms, (seconds) =>
@@ -573,6 +582,16 @@ export class Runner {
     }
     const response = await relayCommand(operation.tabId, command, payload);
     return response?.handled === true;
+  }
+
+  /**
+   * A status read from the lists cannot tell a pending follow request (outgoingRequest is null):
+   * the request this extension remembers sending stands in for it.
+   */
+  #withKnownRequest(target, friendship) {
+    if (friendship.outgoingRequest !== null) return friendship;
+    const remembered = Object.hasOwn(this.#state.requested ?? {}, target.id);
+    return { ...friendship, outgoingRequest: remembered && !friendship.following };
   }
 
   #settle(target, status, patch = {}) {
