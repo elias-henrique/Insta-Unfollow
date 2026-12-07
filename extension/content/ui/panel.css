@@ -12,8 +12,11 @@
 .launcher {
   position: fixed;
   right: 20px;
-  /* above the launchers of Insta DM Cleaner and Insta DM Sender, which sit at the corner */
-  bottom: 92px;
+  /*
+   * Until the user drags it (launcher-drag.js): above Instagram's "Mensagens" button and, from the
+   * bottom, after the launchers of Insta DM Cleaner (96px) and Insta DM Sender (168px).
+   */
+  bottom: 240px;
   z-index: 2147483646;
   width: 56px;
   height: 56px;
@@ -23,10 +26,20 @@
   cursor: pointer;
   filter: drop-shadow(0 8px 18px rgb(0 0 0 / 45%));
   transition: transform var(--transition);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 
 .launcher:hover {
   transform: translateY(-2px) scale(1.06);
+}
+
+.launcher--dragging,
+.launcher--dragging:hover {
+  cursor: grabbing;
+  transform: scale(1.1);
+  transition: none;
 }
 
 .launcher:focus-visible {
@@ -39,6 +52,7 @@
   display: block;
   width: 100%;
   height: 100%;
+  pointer-events: none;
 }
 
 .launcher__dot {

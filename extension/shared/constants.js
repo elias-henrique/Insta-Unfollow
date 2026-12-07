@@ -18,5 +18,7 @@ export const StorageKey = Object.freeze({
   GUARD: "igfmGuard",
   /** Set by the popup before it opens a new Instagram tab: the panel opens when the page loads. */
   OPEN_ON_LOAD: "igfmOpenOnLoad",
+  /** Where the user dragged the floating launcher. */
+  LAUNCHER_POSITION: "igfmLauncherPosition",
   LOGS: "igfm-logs",
 });

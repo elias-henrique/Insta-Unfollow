@@ -4,6 +4,15 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
 ## [Não lançado]
 
+### Adicionado
+- O botão flutuante pode ser arrastado para qualquer lugar da tela. Ele fica onde você soltar (preso ao canto mais
+  próximo, para não sumir quando a janela muda de tamanho) e na mesma posição em todas as abas do Instagram. Um
+  clique sem arrastar continua abrindo o painel.
+
+### Alterado
+- O botão flutuante começa mais acima (240 px do rodapé), acima do botão “Mensagens” do Instagram e dos botões do
+  Insta DM Cleaner e do Insta DM Sender, para os três não ficarem um em cima do outro.
+
 ### Corrigido
 - Nenhum perfil era deixado de seguir: a conferência antes de cada ação (`friendships/show`) passou a receber do
   Instagram uma página HTML em vez de JSON. Quando isso acontece, a conferência passa a usar a busca das listas de

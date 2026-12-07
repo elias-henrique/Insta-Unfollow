@@ -59,7 +59,7 @@
 
 ## Como usar
 
-1. Entre no <https://www.instagram.com> com a sua conta e clique no ícone da extensão, ou no botão flutuante no canto inferior direito.
+1. Entre no <https://www.instagram.com> com a sua conta e clique no ícone da extensão, ou no botão flutuante no canto inferior direito. Arraste o botão flutuante para qualquer lugar da tela: ele fica onde você soltar, em todas as abas.
 2. Em **Listas**, clique em **Carregar listas**. Com muitos seguidores isso leva alguns minutos.
 3. Abra **Não seguem** ou **Seguir de volta**, revise a lista e desmarque quem você quer manter ou ignorar.
 4. Em **Ajustes**, confira o ritmo. Os padrões são conservadores.
@@ -145,6 +145,7 @@ extension/                       ← pasta carregada no navegador
         ├── panel.html           marcação do painel (6 telas)
         ├── panel.css            estilos do painel (BEM)
         ├── panel.js             Shadow DOM, abas, janela de confirmação
+        ├── launcher-drag.js     botão flutuante arrastável, com a posição salva
         ├── views/               uma classe por tela: início, listas selecionáveis, listas, execução, ajustes
         ├── person.js            linha de perfil: caixa, foto, @usuário, nome e situação
         ├── render.js            criação de elementos e listas em lotes
