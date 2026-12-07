@@ -374,7 +374,7 @@ export class Runner {
       await this.#save();
       this.#report(TEXT.phase.verifying(username), { quiet: true });
 
-      const before = await getFriendship(target.id);
+      const before = this.#withKnownRequest(target, await getFriendship(target.id, target.username));
       await this.#state.updateRelationship(target, {
         following: before.following,
         followedBy: before.followedBy,
@@ -399,7 +399,7 @@ export class Runner {
       } finally {
         await this.#state.recordAction(now); // sent: it counts toward the limits whatever Instagram answered
       }
-      const after = answer ?? (await getFriendship(target.id));
+      const after = answer ?? this.#withKnownRequest(target, await getFriendship(target.id, target.username));
       await this.#state.updateRelationship(
         target,
         kind === OperationKind.UNFOLLOW
@@ -582,6 +582,16 @@ export class Runner {
     }
     const response = await relayCommand(operation.tabId, command, payload);
     return response?.handled === true;
+  }
+
+  /**
+   * A status read from the lists cannot tell a pending follow request (outgoingRequest is null):
+   * the request this extension remembers sending stands in for it.
+   */
+  #withKnownRequest(target, friendship) {
+    if (friendship.outgoingRequest !== null) return friendship;
+    const remembered = Object.hasOwn(this.#state.requested ?? {}, target.id);
+    return { ...friendship, outgoingRequest: remembered && !friendship.following };
   }
 
   #settle(target, status, patch = {}) {

@@ -54,12 +54,16 @@ const RESTRICTIONS = new Set([
 ]);
 
 export class InstagramError extends Error {
-  /** @param {string} code one of ErrorCode @param {string} message @param {{ status?: number }} [details] */
-  constructor(code, message, { status = 0 } = {}) {
+  /**
+   * @param {string} code one of ErrorCode @param {string} message
+   * @param {{ status?: number, notJson?: boolean }} [details] notJson: Instagram answered with something else (a web page)
+   */
+  constructor(code, message, { status = 0, notJson = false } = {}) {
     super(message);
     this.name = "InstagramError";
     this.code = code;
     this.status = status;
+    this.notJson = notJson;
   }
 
   get restriction() {
@@ -254,7 +258,7 @@ async function request(path, { method = "GET", form = null, extraHeaders = {} } 
   if (code) {
     const message = describeFailure(path, response, body);
     if (!body) log(`${message}; início da resposta: “${text.replace(/\s+/g, " ").trim().slice(0, 160)}”`);
-    throw new InstagramError(code, message, { status: response.status });
+    throw new InstagramError(code, message, { status: response.status, notJson: !body });
   }
   return body;
 }
@@ -288,7 +292,8 @@ export function toUser(raw) {
  * @typedef {Object} Friendship
  * @property {boolean} following        you follow them
  * @property {boolean} followedBy       they follow you
- * @property {boolean} outgoingRequest  you asked to follow a private profile and they have not answered
+ * @property {boolean|null} outgoingRequest  you asked to follow a private profile and they have not answered
+ *   (null: unknown, when the status was read from the lists)
  * @property {boolean} blocking         you blocked them
  */
 
@@ -343,10 +348,54 @@ export async function fetchFriendshipPage(kind, userId, maxId = null) {
   };
 }
 
-/** The current relationship with one profile, read fresh from Instagram. @returns {Promise<Friendship>} */
-export async function getFriendship(userId) {
-  const body = await request(`/api/v1/friendships/show/${encodeURIComponent(userId)}/`);
-  return toFriendship(body);
+/** Set when friendships/show answers with a web page instead of JSON: this tab checks through the lists. */
+let showUnavailable = false;
+
+/**
+ * Whether a profile is in one of the viewer's lists, through the list's search box (the endpoint
+ * that loads the lists). Matched by id, never by name.
+ * @param {"followers"|"following"} kind
+ */
+async function isInList(kind, viewerId, userId, username) {
+  const params = new URLSearchParams({ count: "12", query: username, search_surface: "follow_list_page" });
+  const data = await request(`/api/v1/friendships/${encodeURIComponent(viewerId)}/${kind}/?${params}`);
+  if (!Array.isArray(data.users)) throw new InstagramError(ErrorCode.FAILED, "resposta sem a lista de perfis");
+  return data.users.some((raw) => toUser(raw)?.id === String(userId));
+}
+
+/**
+ * The relationship read from the viewer's following and followers lists. It cannot tell a pending
+ * follow request (outgoingRequest is null) nor a block.
+ * @returns {Promise<Friendship>}
+ */
+async function friendshipFromLists(userId, username) {
+  const viewerId = getViewerId();
+  if (!viewerId) throw new InstagramError(ErrorCode.LOGIN_REQUIRED, "sem sessão do Instagram");
+  if (!username) throw new InstagramError(ErrorCode.FAILED, "perfil sem @usuário para conferir");
+  const following = await isInList(FriendshipKind.FOLLOWING, viewerId, userId, username);
+  const followedBy = await isInList(FriendshipKind.FOLLOWERS, viewerId, userId, username);
+  return { following, followedBy, outgoingRequest: null, blocking: false };
+}
+
+/**
+ * The current relationship with one profile, read fresh from Instagram: from friendships/show,
+ * or from the lists when that endpoint answers with a web page (as it does since late 2026).
+ * @param {string} userId
+ * @param {string} username used to search the lists
+ * @returns {Promise<Friendship>}
+ */
+export async function getFriendship(userId, username) {
+  if (!showUnavailable) {
+    try {
+      const body = await request(`/api/v1/friendships/show/${encodeURIComponent(userId)}/`);
+      return toFriendship(body);
+    } catch (error) {
+      if (!(error instanceof InstagramError && error.code === ErrorCode.FAILED && error.notJson)) throw error;
+      showUnavailable = true;
+      log("friendships/show não responde com JSON; a conferência passa a usar as listas");
+    }
+  }
+  return friendshipFromLists(userId, username);
 }
 
 /**
